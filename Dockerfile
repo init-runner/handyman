@@ -20,7 +20,8 @@ RUN apt-get update && \
     tar \
     openssh-server \
     busybox \
-    sudo
+    sudo \
+    bats
 
 # Set default build args
 ARG USER=handyman
@@ -33,24 +34,20 @@ ENV HOME=${HOME}
 ENV SSH_DIR=${SSH_DIR}
 ENV PUBLIC_KEY=${PUBLIC_KEY}
 
-RUN useradd -m -s /bin/bash -d "$HOME" "$USER" && \
-    mkdir -p "$SSH_DIR" && \
-    chown -R "$USER:$USER" "$SSH_DIR" && \
-    chmod 700 "$SSH_DIR"
-
-RUN echo "$USER ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
-# RUN echo "Host remotehost\n\tStrictHostKeyChecking no\n" >> "$SSH_DIR/config"
-
 RUN mkdir -p /run/sshd && chmod 755 /run/sshd
 
-EXPOSE 22
+RUN mkdir -p ${SSH_DIR} && \
+    echo "$PUBLIC_KEY" >> "$SSH_DIR/authorized_keys" && \
+    chown -R "$USER:$USER" "$SSH_DIR"
 
+RUN useradd "$USER"
 
-RUN echo "$PUBLIC_KEY" >> "$SSH_DIR/authorized_keys" && \
-    chown "$USER:$USER" "$SSH_DIR/authorized_keys" && \
-    chmod 600 "$SSH_DIR/authorized_keys"
-
-ENTRYPOINT sudo service ssh start && sleep infinity
+RUN usermod -aG sudo "$USER"
 
 WORKDIR $HOME
 USER $USER
+
+EXPOSE 22
+
+CMD sudo service ssh restart && sleep infinity &
+
